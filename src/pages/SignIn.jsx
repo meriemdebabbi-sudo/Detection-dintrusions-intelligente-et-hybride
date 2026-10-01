@@ -10,23 +10,25 @@ export default function SignIn() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+
     console.log("Sign in:", { email, password });
 
-    // Redirection vers Dashboard en passant l'email
-    navigate("/dashboard", { state: { email } });
+    // Stocke l'email pour le Dashboard
+    localStorage.setItem("userEmail", email);
+
+    // Redirection vers Dashboard
+    navigate("/dashboard");
   };
 
   return (
     <div className="signin-page">
       <div className="signin-card">
-        {/* Logo Section */}
         <div className="logo-section">
           <img src={Logo} alt="RespAlre Logo" className="logo"/>
           <h1 className="brand-title">RespAlre</h1>
           <p className="tagline">Sign In</p>
         </div>
 
-        {/* Sign In Form */}
         <form onSubmit={handleSubmit} className="signin-form">
           <div className="form-group">
             <label htmlFor="email">Email</label>
@@ -61,7 +63,6 @@ export default function SignIn() {
 
         <hr className="separator" />
 
-        {/* Sign Up Link */}
         <div className="signup-section">
           <p className="signup-text">
             Don't have an account? <Link to="/signup" className="signup-link">Sign Up</Link>
@@ -69,7 +70,6 @@ export default function SignIn() {
         </div>
       </div>
 
-      {/* Footer */}
       <p className="footer-text">
         © 2025 — Respiratory health monitoring platform for healthcare professionals
         <br />

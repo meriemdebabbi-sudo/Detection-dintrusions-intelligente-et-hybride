@@ -1,69 +1,89 @@
-import { useState } from "react";
-import Sidebar from "../components/Sidebar.jsx";
+import { useState, useEffect } from "react";
+import Sidebar from "../components/Sidebar";
+import { getPatients, createPatient } from "../api/patients";
 import "./Dashboard.css";
 import "./Patients.css";
 
 export default function Patients() {
   const email = localStorage.getItem("userEmail") || "doctor@hospital.com";
 
-  const [patients, setPatients] = useState([
-    { id: 1, name: "Name 1", depValue: "4L/min", date: "27/10/2025" },
-    { id: 2, name: "Name 2", depValue: "10L/min", date: "21/10/2025" },
-    { id: 3, name: "Name 3", depValue: "18L/min", date: "10/10/2025" },
-  ]);
+  // --- États ---
+  const [patients, setPatients] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState("");
 
-  // Two forms: Parent or Patient
-  const [showForm, setShowForm] = useState("");
-  const [formData, setFormData] = useState({
-    fullName: "",
+  const [showAddModal, setShowAddModal] = useState(false);
+
+  const [newPatient, setNewPatient] = useState({
+    name: "",
+    surname: "",
     age: "",
-    gender: "",
-    email: "",
-    password: "",
+    antecedents: "",
+    asthmaSeverity: "léger",
   });
 
-  const handleAddPatient = () => {
-    setShowForm("patient");
+  // --- Chargement des patients depuis API ---
+  async function load() {
+    try {
+      setErr("");
+      setLoading(true);
+      const data = await getPatients();
+      setPatients(data || []);
+    } catch (e) {
+      setErr(e.message || "Erreur chargement patients");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  // --- Gestion de l'ajout d'un patient ---
+  const handleAdd = async () => {
+    if (
+      !newPatient.name ||
+      !newPatient.surname ||
+      !newPatient.age ||
+      !newPatient.antecedents
+    ) {
+      alert("Veuillez remplir tous les champs");
+      return;
+    }
+
+    try {
+      const payload = {
+        name: newPatient.name.trim(),
+        surname: newPatient.surname.trim(),
+        age: Number(newPatient.age),
+        antecedents: newPatient.antecedents.trim(),
+        asthmaSeverity: newPatient.asthmaSeverity,
+      };
+
+      const created = await createPatient(payload);
+      setPatients((prev) => [created, ...prev]);
+
+      // Reset form
+      setNewPatient({
+        name: "",
+        surname: "",
+        age: "",
+        antecedents: "",
+        asthmaSeverity: "léger",
+      });
+      setShowAddModal(false);
+    } catch (e) {
+      alert(e.message || "Erreur création patient");
+    }
   };
 
-  const handleAddParent = () => {
-    setShowForm("parent");
-  };
-
-  const handleFormChange = (e) => {
+  const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    setNewPatient({ ...newPatient, [name]: value });
   };
 
-  const handleCreate = (e) => {
-    e.preventDefault();
-    console.log(`Creating ${showForm}:`, formData);
-
-    // Reset
-    setFormData({
-      fullName: "",
-      age: "",
-      gender: "",
-      email: "",
-      password: "",
-    });
-    setShowForm("");
-  };
-
-  const handleCancelForm = () => {
-    setShowForm("");
-    setFormData({
-      fullName: "",
-      age: "",
-      gender: "",
-      email: "",
-      password: "",
-    });
-  };
-
+  // --- JSX ---
   return (
     <div className="dashboard-container">
       <Sidebar />
@@ -75,136 +95,157 @@ export default function Patients() {
           </div>
         </header>
 
-        <div className="dashboard-content">
-          <div className="patients-actions-card">
-            <div className="card-header-with-badge">
-              <h2 className="card-title">Patients</h2>
-            </div>
-            <div className="action-buttons">
-              <button className="add-button add-patient-btn" onClick={handleAddPatient}>
-                + Add Patient
+        <div className="dashboard-content patients-content">
+          <div className="patients-card">
+            <div className="patients-header">
+              <h2 className="card-title">Tous les Patients</h2>
+              <button
+                className="add-patient-button"
+                onClick={() => setShowAddModal(true)}
+              >
+                + Ajouter un patient
               </button>
-              <button className="add-button add-parent-btn" onClick={handleAddParent}>
-                + Add Parent
+            </div>
+
+            {err && <div className="error">{err}</div>}
+
+            {loading ? (
+              <p>Chargement...</p>
+            ) : patients.length === 0 ? (
+              <p>Aucun patient enregistré</p>
+            ) : (
+              <div className="patients-table-container">
+                <table className="patients-table">
+                  <thead>
+                    <tr>
+                      <th>Nom</th>
+                      <th>Prénom</th>
+                      <th>Âge</th>
+                      <th>Antécédents</th>
+                      <th>Sévérité</th>
+                      <th>ID</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {patients.map((p) => (
+                      <tr key={p.id}>
+                        <td>{p.surname}</td>
+                        <td>{p.name}</td>
+                        <td>{p.age} ans</td>
+                        <td>{p.antecedents}</td>
+                        <td>{p.asthmaSeverity}</td>
+                        <td style={{ fontFamily: "monospace" }}>{p.id}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Modal d'ajout */}
+      {showAddModal && (
+        <div
+          className="modal-overlay"
+          onClick={() => setShowAddModal(false)}
+        >
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>Ajouter un Nouveau Patient</h2>
+              <button
+                className="modal-close"
+                onClick={() => setShowAddModal(false)}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="modal-body">
+              <div className="form-group">
+                <label htmlFor="name">Prénom *</label>
+                <input
+                  id="name"
+                  type="text"
+                  name="name"
+                  value={newPatient.name}
+                  onChange={handleInputChange}
+                  placeholder="Entrez le prénom"
+                  className="form-input"
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="surname">Nom *</label>
+                <input
+                  id="surname"
+                  type="text"
+                  name="surname"
+                  value={newPatient.surname}
+                  onChange={handleInputChange}
+                  placeholder="Entrez le nom"
+                  className="form-input"
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="age">Âge *</label>
+                <input
+                  id="age"
+                  type="number"
+                  name="age"
+                  value={newPatient.age}
+                  onChange={handleInputChange}
+                  placeholder="Entrez l'âge"
+                  min="0"
+                  max="120"
+                  className="form-input"
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="antecedents">Antécédents médicaux *</label>
+                <textarea
+                  id="antecedents"
+                  name="antecedents"
+                  value={newPatient.antecedents}
+                  onChange={handleInputChange}
+                  placeholder="Entrez les antécédents médicaux"
+                  rows="4"
+                  className="form-textarea"
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="asthmaSeverity">Sévérité de l'asthme</label>
+                <select
+                  id="asthmaSeverity"
+                  name="asthmaSeverity"
+                  value={newPatient.asthmaSeverity}
+                  onChange={handleInputChange}
+                >
+                  <option value="léger">léger</option>
+                  <option value="modéré">modéré</option>
+                  <option value="sévère">sévère</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="modal-actions">
+              <button
+                className="cancel-btn"
+                onClick={() => setShowAddModal(false)}
+              >
+                Annuler
+              </button>
+              <button className="confirm-btn" onClick={handleAdd}>
+                Ajouter
               </button>
             </div>
           </div>
-
-          {showForm === "parent" || showForm === "patient" ? (
-            <div className="add-parent-form-card">
-              <h2 className="card-title">
-                {showForm === "parent" ? "Add Parent" : "Add Patient"}
-              </h2>
-
-              <form onSubmit={handleCreate} className="parent-form">
-                <div className="form-field">
-                  <label htmlFor="fullName">
-                    Full Name <span className="required">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    id="fullName"
-                    name="fullName"
-                    value={formData.fullName}
-                    onChange={handleFormChange}
-                    required
-                    className="form-input"
-                  />
-                </div>
-
-                <div className="form-field">
-                  <label htmlFor="age">
-                    Age <span className="required">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    id="age"
-                    name="age"
-                    value={formData.age}
-                    onChange={handleFormChange}
-                    required
-                    min="1"
-                    className="form-input"
-                  />
-                </div>
-
-                <div className="form-field">
-                  <label htmlFor="gender">
-                    Gender <span className="required">*</span>
-                  </label>
-                  <select
-                    id="gender"
-                    name="gender"
-                    value={formData.gender}
-                    onChange={handleFormChange}
-                    required
-                    className="form-input"
-                  >
-                    <option value="">Select Gender</option>
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                    <option value="other">Other</option>
-                  </select>
-                </div>
-
-                <div className="form-field">
-                  <label htmlFor="email">Email</label>
-                  <input
-                    type="email"
-                    id="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleFormChange}
-                    className="form-input"
-                  />
-                </div>
-
-                <div className="form-field">
-                  <label htmlFor="password">Password</label>
-                  <input
-                    type="password"
-                    id="password"
-                    name="password"
-                    value={formData.password}
-                    onChange={handleFormChange}
-                    className="form-input"
-                  />
-                </div>
-
-                <div className="form-actions">
-                  <button type="button" onClick={handleCancelForm} className="cancel-button">
-                    Cancel
-                  </button>
-                  <button type="submit" className="create-button">
-                    Create
-                  </button>
-                </div>
-              </form>
-            </div>
-          ) : (
-            <div className="patients-table-card">
-              <table className="patients-table">
-                <thead>
-                  <tr>
-                    <th>Name of Patient</th>
-                    <th>Last value of DEP</th>
-                    <th>Date</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {patients.map((patient) => (
-                    <tr key={patient.id}>
-                      <td>{patient.name}</td>
-                      <td>{patient.depValue}</td>
-                      <td>{patient.date}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
         </div>
-      </div>
+      )}
     </div>
   );
 }
